@@ -8,11 +8,13 @@ class PositioningCountdownOverlay extends StatelessWidget {
     required this.seconds,
     required this.isChecking,
     required this.onCancel,
+    this.subtitle,
   });
 
   final int? seconds;
   final bool isChecking;
   final VoidCallback onCancel;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -54,17 +56,39 @@ class PositioningCountdownOverlay extends StatelessWidget {
 
     return Positioned.fill(
       child: ColoredBox(
-        color: Colors.black.withValues(alpha: 0.64),
+        color: Colors.black.withValues(alpha: 0.45),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (subtitle != null && !isChecking) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    subtitle!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Container(
                 width: 190,
                 height: 190,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.cardNavy.withValues(alpha: 0.96),
+                  color: AppColors.cardNavy.withValues(alpha: 0.92),
                   border: Border.all(
                     color: AppColors.electricBlueBright,
                     width: 2,

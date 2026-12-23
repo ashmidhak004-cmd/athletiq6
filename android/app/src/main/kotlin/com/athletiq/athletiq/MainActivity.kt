@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -18,7 +20,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayInputStream
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
@@ -71,14 +76,121 @@ class MainActivity : FlutterActivity() {
     @Volatile
     private var poseLandmarker: PoseLandmarker? = null
 
+    @Volatile
+    private var tts: TextToSpeech? = null
+
+    @Volatile
+    private var ttsReady = false
+
+    private val utteranceCounter = AtomicInteger(0)
+    private val pendingSpeechResults = ConcurrentHashMap<String, MethodChannel.Result>()
+
+    private fun resolveSpeechResult(utteranceId: String, completed: Boolean) {
+        val pending = pendingSpeechResults.remove(utteranceId) ?: return
+        mainHandler.post {
+            try {
+                pending.success(completed)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun cancelAllPendingSpeech() {
+        val ids = ArrayList(pendingSpeechResults.keys)
+        for (id in ids) {
+            resolveSpeechResult(id, false)
+        }
+    }
+
+    private fun ensureTts() {
+        if (tts != null) return
+        try {
+            tts = TextToSpeech(applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    tts?.language = Locale.US
+                    tts?.setSpeechRate(0.98f)
+                    tts?.setOnUtteranceProgressListener(
+                        object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String?) {}
+                            override fun onDone(utteranceId: String?) {
+                                if (utteranceId != null) {
+                                    resolveSpeechResult(utteranceId, true)
+                                }
+                            }
+                            @Deprecated("Deprecated in Java")
+                            override fun onError(utteranceId: String?) {
+                                if (utteranceId != null) {
+                                    resolveSpeechResult(utteranceId, false)
+                                }
+                            }
+                            override fun onError(utteranceId: String?, errorCode: Int) {
+                                if (utteranceId != null) {
+                                    resolveSpeechResult(utteranceId, false)
+                                }
+                            }
+                            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                                if (utteranceId != null) {
+                                    resolveSpeechResult(utteranceId, false)
+                                }
+                            }
+                        },
+                    )
+                    ttsReady = true
+                }
+            }
+        } catch (exc: Throwable) {
+            Log.w(TAG, "TextToSpeech init failed", exc)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ensureTts()
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "detectFrame" -> handleDetectFrame(call, result)
                     "detectJpeg" -> handleDetectJpeg(call, result)
                     "warmup" -> handleWarmup(result)
+                    "speak" -> {
+                        val text = call.argument<String>("text")?.trim().orEmpty()
+                        val flush = call.argument<Boolean>("flush") ?: true
+                        ensureTts()
+                        if (text.isNotEmpty() && ttsReady) {
+                            if (flush) cancelAllPendingSpeech()
+                            val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                            val uid = "athletiq_${utteranceCounter.incrementAndGet()}"
+                            tts?.speak(text, mode, null, uid)
+                        }
+                        result.success(true)
+                    }
+                    "speakAndWait" -> {
+                        val text = call.argument<String>("text")?.trim().orEmpty()
+                        val flush = call.argument<Boolean>("flush") ?: false
+                        ensureTts()
+                        if (text.isEmpty() || !ttsReady || tts == null) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        if (flush) cancelAllPendingSpeech()
+                        val uid = "athletiq_wait_${utteranceCounter.incrementAndGet()}"
+                        pendingSpeechResults[uid] = result
+                        // Safety timeout so Dart countdown can never hang if TTS stalls.
+                        mainHandler.postDelayed({ resolveSpeechResult(uid, true) }, 3500L)
+                        val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                        val queued = tts?.speak(text, mode, null, uid)
+                        if (queued != TextToSpeech.SUCCESS) {
+                            resolveSpeechResult(uid, false)
+                        }
+                    }
+                    "stopSpeech" -> {
+                        cancelAllPendingSpeech()
+                        try {
+                            tts?.stop()
+                        } catch (_: Throwable) {
+                        }
+                        result.success(true)
+                    }
                     "close" -> {
                         closeLandmarkerAsync()
                         result.success(true)
@@ -431,6 +543,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        cancelAllPendingSpeech()
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Throwable) {
+        }
+        tts = null
+        ttsReady = false
         synchronized(landmarkerLock) {
             try {
                 poseLandmarker?.close()

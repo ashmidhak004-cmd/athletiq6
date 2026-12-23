@@ -220,6 +220,42 @@ class FitnessService {
     } catch (_) {}
   }
 
+  /// Speaks a concise hands-free coaching cue using Android TextToSpeech.
+  Future<void> speakGuidance(String text, {bool flush = true}) async {
+    if (!supportsOnDevicePose || text.trim().isEmpty) return;
+    try {
+      await _poseChannel.invokeMethod<dynamic>('speak', {
+        'text': text.trim(),
+        'flush': flush,
+      });
+    } catch (error) {
+      debugPrint('Voice guidance unavailable: $error');
+    }
+  }
+
+  /// Speaks a concise coaching cue and awaits utterance completion so
+  /// countdown numbers (`3`, `2`, `1`, `Go!`) never overlap or clip.
+  Future<bool> speakGuidanceAndWait(String text, {bool flush = false}) async {
+    if (!supportsOnDevicePose || text.trim().isEmpty) return false;
+    try {
+      final res = await _poseChannel.invokeMethod<dynamic>('speakAndWait', {
+        'text': text.trim(),
+        'flush': flush,
+      });
+      return res == true;
+    } catch (error) {
+      debugPrint('Voice guidance wait unavailable: $error');
+      return false;
+    }
+  }
+
+  Future<void> stopGuidanceSpeech() async {
+    if (!supportsOnDevicePose) return;
+    try {
+      await _poseChannel.invokeMethod<dynamic>('stopSpeech');
+    } catch (_) {}
+  }
+
   /// Runs Google's official MediaPipe BlazePose (`pose_landmarker_lite.task`)
   /// natively on Android for an upright YUV420 camera stream frame.
   Future<Map<String, dynamic>?> detectPoseAndroidFrame({

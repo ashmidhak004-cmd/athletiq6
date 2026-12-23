@@ -91,6 +91,23 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
   DateTime _lastCueChangedAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _showTechnicalDetails = false;
 
+  // Hands-free auto-start countdown & voice guidance state
+  bool _autoStartEnabled = true;
+  bool _autoStartPausedByUser = false;
+  bool _voiceGuidanceEnabled = true;
+  bool _autoStartRunning = false;
+  int _countdownRunId = 0;
+  int? _autoStartCountdownSeconds;
+  String _lastSpokenText = '';
+  DateTime _lastSpokenAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _spokenIntro = false;
+  static const int _autoStartFailGraceFrames = 3;
+
+  // Recording foot-visibility quality counters (for Vertical Jump)
+  int _recordedValidFootFrames = 0;
+  int _recordedConsecutiveMissingFeet = 0;
+  bool _recordingFeetLostWarning = false;
+
   // Live on-device MediaPipe BlazePose + optional FastAPI sync state
   final bool _liveTrackingEnabled = true;
   bool _isStreamingFrames = false;
@@ -131,6 +148,14 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
     unawaited(_service.warmupOnDevicePose());
     unawaited(_probeBackend(showFeedback: false));
     await _initCamera();
+    if (mounted && _cameraReady && !_spokenIntro && _voiceGuidanceEnabled) {
+      _spokenIntro = true;
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted && !_assessmentStarted && _detectionPhase == _DetectionPhase.searching) {
+          _speakCue(_cameraPlacementHint(), force: true);
+        }
+      });
+    }
   }
 
   @override
@@ -138,7 +163,10 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
     WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
     _positioningCountdownTimer?.cancel();
+    _countdownRunId++;
+    _autoStartRunning = false;
     _poseSequenceClock.stop();
+    unawaited(_service.stopGuidanceSpeech());
     final controller = _cameraController;
     _cameraController = null;
     if (controller != null) {
@@ -163,6 +191,10 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
       if (_positioningCountdownSeconds != null) {
         _cancelPositioningCountdown();
       }
+      if (_autoStartCountdownSeconds != null) {
+        _cancelAutoStartCountdown(pausedByUser: false, silent: true);
+      }
+      unawaited(_service.stopGuidanceSpeech());
       final controller = _cameraController;
       if (controller != null) {
         unawaited(_safeStopStream(controller));
@@ -591,6 +623,20 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
         'frame_quality': frameQuality,
       });
       _recordedFramesCount = _recordedObservations.length;
+      if (widget.spec.id == 'vertical_jump') {
+        final feetVisibleNow = _areBothFeetVisible(parsedLandmarks, minVis: 0.50);
+        if (feetVisibleNow) {
+          _recordedValidFootFrames++;
+          _recordedConsecutiveMissingFeet = 0;
+          _recordingFeetLostWarning = false;
+        } else {
+          _recordedConsecutiveMissingFeet++;
+          if (_recordedConsecutiveMissingFeet >= 4 && !_recordingFeetLostWarning) {
+            _recordingFeetLostWarning = true;
+            _speakCue('Keep both feet inside the frame.', force: true);
+          }
+        }
+      }
     }
 
     // Smooth landmark coordinates via EMA to eliminate skeleton jitter.
@@ -679,6 +725,8 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
         (_candidateCueFrames >= _framesToSwitchCue && cooldownPassed);
 
     final verified = nextPhase == _DetectionPhase.verified;
+    final cueUpdatedText = shouldUpdateCue ? desiredCue : null;
+    final cueUpdatedSeverity = shouldUpdateCue ? desiredSeverity : null;
     setState(() {
       if (isManualCheck) _checkingFrame = false;
       _detectionPhase = nextPhase;
@@ -716,6 +764,35 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
         _DetectionPhase.verified => 'Ready to Start',
       };
     });
+
+    // Hands-free auto-start countdown management (keeps camera stream active!).
+    if (!_assessmentStarted && _autoStartEnabled && !isManualCheck) {
+      if (_autoStartCountdownSeconds != null) {
+        final lostCompletely = nextPhase == _DetectionPhase.searching;
+        final brokeDuringCountdown =
+            lostCompletely || _consecutiveFailFrames >= _autoStartFailGraceFrames;
+        if (brokeDuringCountdown) {
+          final reasonCue = lostCompletely
+              ? 'Step back into view so I can see you.'
+              : desiredCue;
+          _cancelAutoStartCountdown(
+            pausedByUser: false,
+            reasonCue: reasonCue,
+          );
+        }
+      } else if (!_autoStartPausedByUser &&
+          verified &&
+          _positioningCountdownSeconds == null &&
+          !_checkingFrame) {
+        _beginAutoStartCountdown();
+      } else if (cueUpdatedText != null &&
+          cueUpdatedSeverity != 'ok' &&
+          nextPhase == _DetectionPhase.positioning) {
+        _speakCue(cueUpdatedText);
+      }
+      // Note: Do NOT speak "Hold still." during stabilizing when auto-start
+      // is enabled, otherwise it overlaps/clips the spoken "Three" countdown!
+    }
 
     // Forward real detected 33 landmarks to FastAPI for server connectivity
     // without letting stale HTTP responses overwrite fresher live UI state.
@@ -802,15 +879,10 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
   }
 
   String _executionHint() {
-    return switch (widget.spec.id) {
-      'vertical_jump' => 'Stand still briefly, jump once, land softly, and hold still.',
-      'one_rm' => 'Enter the weight lifted and clean reps performed below.',
-      'sit_and_reach' => 'Keep knees straight, exhale, and enter your reach reading.',
-      'ruler_drop' => 'Keep your hand steady beside 0 cm and catch when dropped.',
-      'y_balance' => 'Balance on one leg, keep hips level, and enter reach distances.',
-      'wall_toss' => 'Throw underarm and count clean alternating catches for 30 s.',
-      _ => 'Follow the assessment steps and tap Calculate when finished.',
-    };
+    if (widget.spec.liveStartPrompt.isNotEmpty) {
+      return widget.spec.liveStartPrompt;
+    }
+    return 'Follow the steps and tap Calculate when finished.';
   }
 
   (String, String) _pickSingleCue({
@@ -835,7 +907,12 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
       case _DetectionPhase.stabilizing:
         return ('Hold still—confirming your starting position...', 'ready');
       case _DetectionPhase.verified:
-        return ('Position verified. Tap Start when you\'re ready.', 'ok');
+        return (
+          _autoStartEnabled && !_autoStartPausedByUser
+              ? 'Position verified! Hold still—starting automatically.'
+              : 'Position verified. Tap Start when you\'re ready.',
+          'ok',
+        );
       case _DetectionPhase.positioning:
         final errorCue = corrections.cast<Map<String, String>?>().firstWhere(
           (c) => c != null && c['severity'] == 'error',
@@ -882,6 +959,144 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
       _consecutiveBackendErrors++;
     } finally {
       _backendSyncInFlight = false;
+    }
+  }
+
+  void _speakCue(String text, {bool force = false}) {
+    if (!_voiceGuidanceEnabled || text.trim().isEmpty) return;
+    final clean = text.trim();
+    final now = DateTime.now();
+    if (!force &&
+        clean == _lastSpokenText &&
+        now.difference(_lastSpokenAt).inSeconds < 6) {
+      return;
+    }
+    if (!force && now.difference(_lastSpokenAt).inMilliseconds < 1800) {
+      return;
+    }
+    _lastSpokenText = clean;
+    _lastSpokenAt = now;
+    unawaited(_service.speakGuidance(clean, flush: true));
+  }
+
+  bool _areBothFeetVisible(
+    Map<String, Map<String, double>> landmarks, {
+    double minVis = 0.50,
+  }) {
+    for (final key in const [
+      'left_ankle',
+      'right_ankle',
+      'left_foot_index',
+      'right_foot_index',
+    ]) {
+      final lm = landmarks[key];
+      if (lm == null) return false;
+      final vis = lm['visibility'] ?? 0.0;
+      final x = lm['x'] ?? -1.0;
+      final y = lm['y'] ?? -1.0;
+      if (vis < minVis || x < 0.0 || x > 1.0 || y < 0.0 || y > 1.0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Utterance-synchronized 3 -> 2 -> 1 -> Go! countdown.
+  /// Each spoken number finishes completely before the next number starts,
+  /// and recording begins ONLY after "Go!" finishes.
+  void _beginAutoStartCountdown() {
+    if (_autoStartRunning ||
+        _assessmentStarted ||
+        _checkingFrame ||
+        !_autoStartEnabled) {
+      return;
+    }
+    _autoStartRunning = true;
+    final runId = ++_countdownRunId;
+    unawaited(_runSynchronizedCountdown(runId));
+  }
+
+  Future<void> _runSynchronizedCountdown(int runId) async {
+    bool isActive() =>
+        mounted &&
+        runId == _countdownRunId &&
+        !_assessmentStarted &&
+        _autoStartEnabled;
+
+    // Stop any previous guidance phrase cleanly before saying "Three".
+    await _service.stopGuidanceSpeech();
+    await Future<void>.delayed(const Duration(milliseconds: 140));
+    if (!isActive()) return;
+
+    const steps = <(int, String)>[
+      (3, 'Three'),
+      (2, 'Two'),
+      (1, 'One'),
+    ];
+
+    for (final (numVal, spokenWord) in steps) {
+      if (!isActive()) return;
+      final stepStart = DateTime.now();
+      setState(() {
+        _autoStartCountdownSeconds = numVal;
+        _stableCue = 'Hold still. Starting in $numVal...';
+        _stableCueSeverity = 'ok';
+        _lastCueChangedAt = stepStart;
+      });
+
+      if (_voiceGuidanceEnabled) {
+        await _service.speakGuidanceAndWait(spokenWord, flush: false);
+      }
+      if (!isActive()) return;
+
+      // Ensure each visual digit stays clearly visible for at least 950 ms.
+      final elapsedMs = DateTime.now().difference(stepStart).inMilliseconds;
+      if (elapsedMs < 950) {
+        await Future<void>.delayed(Duration(milliseconds: 950 - elapsedMs));
+      }
+    }
+
+    if (!isActive()) return;
+    setState(() {
+      _autoStartCountdownSeconds = null;
+      _stableCue = 'Go! Perform one jump and land softly.';
+      _stableCueSeverity = 'ok';
+      _lastCueChangedAt = DateTime.now();
+    });
+
+    if (_voiceGuidanceEnabled) {
+      await _service.speakGuidanceAndWait('Go!', flush: false);
+    }
+    if (!isActive()) return;
+
+    _autoStartRunning = false;
+    await _startAssessment();
+  }
+
+  void _cancelAutoStartCountdown({
+    required bool pausedByUser,
+    String? reasonCue,
+    bool silent = false,
+  }) {
+    _countdownRunId++;
+    _autoStartRunning = false;
+    unawaited(_service.stopGuidanceSpeech());
+    if (!mounted) return;
+    setState(() {
+      _autoStartCountdownSeconds = null;
+      if (pausedByUser) _autoStartPausedByUser = true;
+      if (reasonCue != null && reasonCue.isNotEmpty) {
+        _stableCue = reasonCue;
+        _stableCueSeverity = 'warning';
+        _lastCueChangedAt = DateTime.now();
+      }
+    });
+    if (!silent) {
+      if (pausedByUser) {
+        _speakCue('Countdown cancelled.', force: true);
+      } else if (reasonCue != null && reasonCue.isNotEmpty) {
+        _speakCue('Paused. $reasonCue', force: true);
+      }
     }
   }
 
@@ -1316,6 +1531,12 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
   }
 
   Future<void> _startAssessment() async {
+    _countdownRunId++;
+    _autoStartRunning = false;
+    _autoStartCountdownSeconds = null;
+    _recordedValidFootFrames = 0;
+    _recordedConsecutiveMissingFeet = 0;
+    _recordingFeetLostWarning = false;
     final controller = _cameraController;
     final usePoseSequence =
         _service.supportsOnDevicePose &&
@@ -1371,7 +1592,16 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
       _isRecordingPoseSequence = false;
     }
     if (!mounted) return;
-    setState(() => _assessmentStarted = true);
+    final startPrompt = _executionHint();
+    setState(() {
+      _assessmentStarted = true;
+      _stableCue = startPrompt;
+      _stableCueSeverity = 'info';
+      _lastCueChangedAt = DateTime.now();
+    });
+    if (_voiceGuidanceEnabled && startPrompt.isNotEmpty) {
+      unawaited(_service.speakGuidance(startPrompt, flush: false));
+    }
     if (widget.spec.id == 'wall_toss') {
       _startWallTossTimer();
     }
@@ -1390,9 +1620,20 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
       }
       if (_remainingSeconds <= 1) {
         timer.cancel();
-        setState(() => _remainingSeconds = 0);
+        setState(() {
+          _remainingSeconds = 0;
+          _stableCue = 'Assessment completed! Tap below to see your result.';
+          _stableCueSeverity = 'ok';
+        });
+        _speakCue('Time is up. Assessment completed.', force: true);
       } else {
-        setState(() => _remainingSeconds--);
+        final next = _remainingSeconds - 1;
+        setState(() => _remainingSeconds = next);
+        if (next == 15) {
+          _speakCue('Halfway! Keep going.', force: true);
+        } else if (next == 5) {
+          _speakCue('Five seconds left.', force: true);
+        }
       }
     });
   }
@@ -1450,13 +1691,29 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
             if (isPoseSeqJump) {
               _isRecordingPoseSequence = false;
               _poseSequenceClock.stop();
+              final captured = List<Map<String, dynamic>>.from(
+                _recordedObservations,
+              );
+              final validFootCount = _recordedValidFootFrames;
+              _recordedObservations.clear();
+
+              // Validate locally before submitting invalid sequences to backend.
+              if (captured.length < 12) {
+                throw const FormatException(
+                  'The recording was too short. Stand still briefly, perform one jump, and land before finishing.',
+                );
+              }
+              final footRatio = validFootCount / captured.length;
+              if (footRatio < 0.78) {
+                throw const FormatException(
+                  'Your ankles and feet moved out of view during the jump. Step slightly back so both feet stay visible from takeoff to landing.',
+                );
+              }
+
               apiRes = await _service.analyzePoseSequenceRemote(
                 testId: 'vertical_jump',
-                observations: List<Map<String, dynamic>>.from(
-                  _recordedObservations,
-                ),
+                observations: captured,
               );
-              _recordedObservations.clear();
             } else {
               final recording = await controller!.stopVideoRecording();
               final bytes = await recording.readAsBytes();
@@ -1816,6 +2073,7 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
 
       if (!mounted) return;
       setState(() => _isAnalyzing = false);
+      _speakCue('Assessment completed.', force: true);
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => FitnessResultScreen(
@@ -1833,22 +2091,123 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
       );
     } on FormatException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _isAnalyzing = false;
-        if (widget.spec.id == 'vertical_jump') _assessmentStarted = false;
-      });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (e) {
+      _resetAfterFailedAttempt();
+      await _showRetryAssessmentDialog(
+        title: 'Recording Needs a Retry',
+        message: e.message,
+      );
+    } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _isAnalyzing = false;
-        if (widget.spec.id == 'vertical_jump') _assessmentStarted = false;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not calculate result: $e')));
+      _resetAfterFailedAttempt();
+      final cleanMsg = e.message.trim().isNotEmpty
+          ? e.message.trim()
+          : 'We could not verify this jump attempt. Please try again.';
+      await _showRetryAssessmentDialog(
+        title: e.statusCode == 422
+            ? 'Jump Could Not Be Verified'
+            : 'Unable to Analyze Attempt',
+        message: cleanMsg,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _resetAfterFailedAttempt();
+      await _showRetryAssessmentDialog(
+        title: 'Unable to Analyze Attempt',
+        message:
+            'Something interrupted the analysis. Please keep both feet visible and retry.',
+      );
     }
+  }
+
+  void _resetAfterFailedAttempt() {
+    setState(() {
+      _isAnalyzing = false;
+      _isRecordingPoseSequence = false;
+      _poseSequenceClock.stop();
+      _recordedObservations.clear();
+      _recordedFramesCount = 0;
+      _recordedValidFootFrames = 0;
+      _recordedConsecutiveMissingFeet = 0;
+      _recordingFeetLostWarning = false;
+      if (widget.spec.id == 'vertical_jump') {
+        _assessmentStarted = false;
+        _autoStartPausedByUser = false;
+        _consecutivePassFrames = 0;
+        _consecutiveFailFrames = 0;
+        _detectionPhase = _DetectionPhase.positioning;
+      }
+    });
+  }
+
+  Future<void> _showRetryAssessmentDialog({
+    required String title,
+    required String message,
+  }) async {
+    _speakCue(message, force: true);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardNavy,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.inputBorder),
+        ),
+        title: Row(
+          children: [
+            const Icon(
+              Icons.refresh_rounded,
+              color: Colors.amberAccent,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              message,
+              style: const TextStyle(
+                color: AppColors.mutedWhite,
+                fontSize: 13.5,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Tips:\n• Step slightly back so head and both feet stay in view.\n• Ensure bright, even lighting and a steady phone.\n• Stand still briefly, jump once, and land cleanly.',
+              style: TextStyle(
+                color: AppColors.hintWhite,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.electricBlue,
+              foregroundColor: AppColors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(),
+            icon: const Icon(Icons.replay_rounded, size: 18),
+            label: const Text('Retry Recording'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -1869,6 +2228,24 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
               : widget.spec.shortName,
         ),
         actions: [
+          IconButton(
+            tooltip: _voiceGuidanceEnabled
+                ? 'Mute voice guidance'
+                : 'Enable voice guidance',
+            onPressed: () {
+              setState(() => _voiceGuidanceEnabled = !_voiceGuidanceEnabled);
+              if (!_voiceGuidanceEnabled) {
+                unawaited(_service.stopGuidanceSpeech());
+              } else {
+                _speakCue('Voice guidance on.', force: true);
+              }
+            },
+            icon: Icon(
+              _voiceGuidanceEnabled
+                  ? Icons.volume_up_rounded
+                  : Icons.volume_off_rounded,
+            ),
+          ),
           IconButton(
             tooltip: 'Backend server settings',
             onPressed: _showBackendConfigDialog,
@@ -2368,7 +2745,14 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
                 ),
               ),
             ),
-          if (_positioningCountdownSeconds != null || _checkingFrame)
+          if (_autoStartCountdownSeconds != null && !_assessmentStarted)
+            PositioningCountdownOverlay(
+              seconds: _autoStartCountdownSeconds,
+              isChecking: false,
+              subtitle: 'Hold still — starting automatically',
+              onCancel: () => _cancelAutoStartCountdown(pausedByUser: true),
+            )
+          else if (_positioningCountdownSeconds != null || _checkingFrame)
             PositioningCountdownOverlay(
               seconds: _positioningCountdownSeconds,
               isChecking: _checkingFrame,
@@ -2575,6 +2959,39 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
                         ),
                       ),
                     ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: _autoStartEnabled,
+                    onChanged: (v) {
+                      setState(() {
+                        _autoStartEnabled = v;
+                        _autoStartPausedByUser = false;
+                      });
+                      if (!v && _autoStartCountdownSeconds != null) {
+                        _cancelAutoStartCountdown(
+                          pausedByUser: false,
+                          silent: true,
+                        );
+                      }
+                    },
+                    activeThumbColor: AppColors.electricBlueBright,
+                    title: const Text(
+                      'Hands-Free Auto-Start (3s)',
+                      style: TextStyle(
+                        color: AppColors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Automatically starts after 3s once position is verified.',
+                      style: TextStyle(
+                        color: AppColors.hintWhite,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -2809,20 +3226,30 @@ class _FitnessCameraScreenState extends State<FitnessCameraScreen>
           children: [
             Text(
               widget.spec.id == 'vertical_jump'
-                  ? 'Supervised Manual Fallback (not AI-generated)'
-                  : 'Measured Inputs (camera does not infer these values)',
-              style: TextStyle(
+                  ? 'Enter Jump Measurements'
+                  : 'Enter Your Measurement',
+              style: const TextStyle(
                 color: AppColors.white,
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Use test equipment or a supervised measurement for these values. The camera checks positioning; it does not determine load, distances, or catch counts.',
-              style: TextStyle(
+            const SizedBox(height: 8),
+            Text(
+              switch (widget.spec.id) {
+                'one_rm' =>
+                  'Enter the weight you lifted and how many clean reps you completed.',
+                'sit_and_reach' =>
+                  'Read the cm mark your fingertips reached (38 cm lines up with your heels).',
+                'ruler_drop' =>
+                  'Enter the cm mark on the ruler where your fingers caught it.',
+                'y_balance' =>
+                  'Enter each reach distance and your leg length in centimetres.',
+                _ => 'Enter the measurements you recorded during this test.',
+              },
+              style: const TextStyle(
                 color: AppColors.mutedWhite,
-                fontSize: 12.5,
+                fontSize: 13,
                 height: 1.4,
               ),
             ),

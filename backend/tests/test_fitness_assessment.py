@@ -360,15 +360,25 @@ class TestFitnessCatalogAndAlgorithms(unittest.TestCase):
             "validated_two_foot_takeoff_landing_and_posture",
         )
 
+    def test_vertical_jump_sequence_tolerates_single_blur_frame(self):
+        observations = self._jump_observations()
+        observations[8]["frame_quality"] = {"ok": False}
+
+        result = analyze_vertical_jump_sequence(observations)
+
+        self.assertTrue(result["detected"])
+        self.assertEqual(result["attempt_status"], "completed")
+
     def test_vertical_jump_sequence_rejects_missing_foot_landmarks(self):
         observations = self._jump_observations()
-        observations[8]["landmarks"]["left_foot_index"]["visibility"] = 0.2
+        for idx in (7, 8, 9, 10):
+            observations[idx]["landmarks"]["left_foot_index"]["visibility"] = 0.2
 
         result = analyze_vertical_jump_sequence(observations)
 
         self.assertFalse(result["detected"])
         self.assertEqual(result["attempt_status"], "invalid")
-        self.assertIn("every analyzed frame", result["reason"])
+        self.assertIn("ankles and feet", result["reason"])
 
     def test_vertical_jump_sequence_rejects_timestamp_gap(self):
         observations = self._jump_observations()
@@ -380,7 +390,7 @@ class TestFitnessCatalogAndAlgorithms(unittest.TestCase):
 
         self.assertFalse(result["detected"])
         self.assertEqual(result["attempt_status"], "invalid")
-        self.assertIn("gap longer than 250 ms", result["reason"])
+        self.assertIn("gap over 350 ms", result["reason"])
 
     def test_vertical_jump_sequence_rejects_different_landing_posture(self):
         observations = self._jump_observations()

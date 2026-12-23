@@ -14,6 +14,8 @@ class StrengthExerciseSpec {
     required this.steps,
     required this.safetyPrecautions,
     required this.references,
+    this.cameraDistance = 'About 2–3 m away',
+    this.cameraAngle = 'Side view at working height',
   });
 
   final String id;
@@ -27,6 +29,8 @@ class StrengthExerciseSpec {
   final List<String> steps;
   final List<String> safetyPrecautions;
   final List<String> references;
+  final String cameraDistance;
+  final String cameraAngle;
 }
 
 /// Specification for one of the six AthletiQ Fitness Assessments.
@@ -50,6 +54,13 @@ class FitnessTestSpec {
     required this.scoringMethod,
     required this.calibrationNote,
     required this.references,
+    this.whyItMatters = '',
+    this.preparation = const [],
+    this.equipmentSetup = const [],
+    this.cameraDistance = '',
+    this.cameraAngle = '',
+    this.liveStartPrompt = '',
+    this.resultExplanation = '',
   });
 
   final String id;
@@ -70,9 +81,17 @@ class FitnessTestSpec {
   final String scoringMethod;
   final String calibrationNote;
   final List<String> references;
+  final String whyItMatters;
+  final List<String> preparation;
+  final List<String> equipmentSetup;
+  final String cameraDistance;
+  final String cameraAngle;
+  final String liveStartPrompt;
+  final String resultExplanation;
 }
 
-/// PDF-grounded reference catalog mirroring `backend/app/services/fitness_knowledge.py`.
+/// Athlete-friendly guides for all six AthletiQ Fitness Assessments.
+/// Technical/scientific references are stored separately in `biomechanics` and `references`.
 class FitnessKnowledgeData {
   FitnessKnowledgeData._();
 
@@ -81,31 +100,32 @@ class FitnessKnowledgeData {
       id: 'bench_press',
       muscleGroup: 'Chest',
       name: 'Bench Press',
-      summary:
-          'Upper-body horizontal pressing strength test commonly used for throwing-event athletes.',
+      summary: 'Checks your chest and upper-body pushing strength.',
       equipment: [
-        'Flat bench with sturdy rack',
-        'Barbell, weight plates, and safety collars',
-        'Trained spotter (required for heavy attempts)',
+        'Flat bench and sturdy rack',
+        'Barbell with weight plates and clips',
+        'A helper (spotter) standing behind the bench',
       ],
+      cameraDistance: 'About 2 m away',
+      cameraAngle: 'Side view at bench height',
       cameraPlacement:
-          'Side view (90° perpendicular to the barbell path) at bench height showing shoulders, elbows, wrists, and hips.',
+          'Place the phone to the side at bench height so your shoulder, elbow, and wrist stay visible.',
       startingPosition:
-          'Supine on bench, feet flat, neutral spine, shoulder blades retracted, elbows extended.',
+          'Lie flat on your back with feet firmly on the floor. Hold the bar straight above your chest.',
       endingPosition:
-          'Bar lowered under control to chest level (~75–90° elbow angle) and pressed back to controlled lockout.',
+          'Lower the bar slowly to your chest, then press smoothly back up until arms are straight.',
       steps: [
-        'Warm up with 5–10 light repetitions and rest 1 minute.',
-        'Complete 2–5 moderate warm-up reps and rest 2 minutes.',
-        'Keep the spotter positioned at the head end of the bench.',
-        'Perform a supervised submaximal set (recommended 3–10 reps) for Epley 1RM estimation.',
-        'Lower smoothly and press to lockout without bouncing off the chest.',
+        'Do 5 to 10 easy warm-up reps and rest for 1 minute.',
+        'Do 2 to 5 medium warm-up reps and rest for 2 minutes.',
+        'Have your helper ready behind the bench.',
+        'Lift a safe, challenging weight for 3 to 10 clean reps.',
+        'Enter the weight lifted and clean reps to estimate your 1RM.',
       ],
       safetyPrecautions: [
-        'Always use a trained spotter (NSCA 3rd Ed., p. 254).',
-        'Use a full closed grip (never thumbless).',
-        'Prefer submaximal sets (up to 10RM) over true 1RM for novices or youth athletes.',
-        'Stop immediately if shoulder, elbow, or chest pain occurs.',
+        'Always have a trained helper spot you.',
+        'Wrap your thumbs fully around the bar.',
+        'Do not bounce the bar off your chest.',
+        'Stop right away if you feel shoulder, elbow, or chest pain.',
       ],
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), pp. 254, 342–343, 396',
@@ -115,29 +135,30 @@ class FitnessKnowledgeData {
       id: 'biceps_curl',
       muscleGroup: 'Biceps',
       name: 'Biceps Curl',
-      summary:
-          'Elbow-flexor strength evaluation supporting upper-limb control in throwing and blocking.',
+      summary: 'Checks your front-arm pulling and lifting strength.',
       equipment: [
-        'Dumbbells or EZ/straight barbell with collars',
-        'Non-slip standing surface',
+        'Dumbbells or a barbell with clips',
+        'Flat, non-slip floor',
       ],
+      cameraDistance: 'About 2 m away',
+      cameraAngle: 'Side-front view at chest height',
       cameraPlacement:
-          'Side-oblique view (perpendicular to elbow flexion plane) showing shoulder, elbow, wrist, and hip.',
+          'Place the phone slightly to the side so your shoulder, elbow, wrist, and upper body are clear.',
       startingPosition:
-          'Standing tall, feet shoulder-width apart, neutral spine, elbows close to torso.',
+          'Stand tall with feet hip-width apart and elbows tucked close to your sides.',
       endingPosition:
-          'Forearms curled upward cleanly (~35–60° elbow angle) without trunk swing.',
+          'Curl the weight smoothly toward your shoulders without swinging your back.',
       steps: [
-        'Warm up with 5–10 light controlled repetitions.',
-        'Keep upper arms pinned close to the ribcage.',
-        'Curl smoothly without swinging the lower back.',
-        'Lower slowly to full elbow extension between reps.',
-        'Enter load lifted (kg) and clean reps for Epley 1RM estimation.',
+        'Warm up with 5 to 10 light curls.',
+        'Keep your elbows close to your ribs the whole time.',
+        'Lift the weight smoothly up to shoulder level.',
+        'Lower slowly until your arms are straight again.',
+        'Enter the weight and clean reps you finished.',
       ],
       safetyPrecautions: [
-        'Use submaximal sets (6–10 reps) rather than single-rep maximal curls.',
-        'Avoid lumbar hyperextension or momentum swinging.',
-        'Stop if wrist, elbow, or shoulder discomfort appears.',
+        'Pick a weight you can lift for 6 to 10 clean reps.',
+        'Do not lean back or use momentum to swing the weight.',
+        'Stop if your wrist, elbow, or shoulder hurts.',
       ],
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), p. 396',
@@ -148,64 +169,64 @@ class FitnessKnowledgeData {
       id: 'triceps_pushdown',
       muscleGroup: 'Triceps',
       name: 'Triceps Pushdown',
-      summary:
-          'Elbow-extensor strength evaluation relevant to explosive push-off and implement release.',
+      summary: 'Checks the strength in the back of your upper arms.',
       equipment: [
-        'High cable pulley with straight bar or rope attachment',
-        'Non-slip standing surface',
+        'Cable machine with bar or rope attachment',
+        'Flat, non-slip floor',
       ],
+      cameraDistance: 'About 2 m away',
+      cameraAngle: 'Side view at chest height',
       cameraPlacement:
-          'Side view (perpendicular to elbow extension plane) showing shoulder, elbow, wrist, and hip.',
+          'Place the phone to the side so your shoulder, elbow, wrist, and hips are visible.',
       startingPosition:
-          'Standing tall with slight hip hinge, elbows tucked beside torso flexed at ~80–100°.',
+          'Stand tall facing the machine. Bend slightly forward and keep elbows tucked against your sides.',
       endingPosition:
-          'Arms extended smoothly downward (~160–180° elbow angle) without shoulder drift.',
+          'Push the handle straight down until your arms are fully extended.',
       steps: [
-        'Warm up with 5–10 light repetitions.',
-        'Keep elbows tucked beside the ribcage and brace the core.',
-        'Extend forearms downward under control until straight.',
-        'Return smoothly to ~90° elbow flexion without slamming the weight stack.',
-        'Enter resistance (kg) and clean reps for Epley 1RM estimation.',
+        'Warm up with 5 to 10 light pushdowns.',
+        'Keep your upper arms still beside your ribs.',
+        'Push smoothly down until your arms straighten.',
+        'Return slowly back to the starting bend.',
+        'Enter the weight and clean reps you completed.',
       ],
       safetyPrecautions: [
-        'Use controlled submaximal sets (6–12 reps); avoid true 1RM cable isolation attempts.',
-        'Avoid leaning body weight onto the attachment.',
-        'Keep wrists neutral throughout the movement.',
+        'Use a weight you can control for 6 to 10 clean reps.',
+        'Do not let your elbows drift forward or flare out.',
+        'Stop if you feel sharp elbow or wrist pain.',
       ],
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), p. 396',
-        'Introduction to Sports Biomechanics (2nd Ed.), Figure 1.3',
       ],
     ),
     StrengthExerciseSpec(
       id: 'squat',
       muscleGroup: 'Legs',
-      name: 'Squat',
-      summary:
-          'Core lower-body strength test directly supporting jumping and throwing triple extension.',
+      name: 'Back Squat',
+      summary: 'Checks your lower-body leg and hip strength.',
       equipment: [
-        'Squat rack with adjustable safety bars',
-        'Barbell, weight plates, and collars (or goblet/bodyweight alternative)',
-        'Two trained spotters for heavy barbell attempts',
+        'Squat rack with safety bars',
+        'Barbell with weight plates and clips',
+        'Helpers (spotters) if lifting heavy',
       ],
+      cameraDistance: 'About 2.5–3 m away',
+      cameraAngle: 'Side view at hip height',
       cameraPlacement:
-          'Side view (90° to movement plane) capturing head, shoulders, hips, knees, and ankles.',
+          'Place the phone to the side so your head, back, hips, knees, and ankles stay in view.',
       startingPosition:
-          'Standing upright, feet shoulder-width apart, toes slightly out, neutral braced spine.',
+          'Stand upright with feet shoulder-width apart, toes slightly out, and back straight.',
       endingPosition:
-          'Controlled descent to near-parallel (or pain-free depth) with heels flat, then drive up to standing.',
+          'Bend your knees and hips smoothly until thighs are near level, then stand tall again.',
       steps: [
-        'Complete a general warm-up plus 5–10 light squats and rest 1 minute.',
-        'Perform progressive warm-up sets (3–5 reps, rest 2 min; 2–3 reps, rest 2–4 min).',
-        'Maintain a neutral spine and track knees over toes.',
-        'Prefer a supervised submaximal set (3–10 reps) for safe Epley 1RM estimation.',
-        'Record weight lifted (kg) and clean full-depth repetitions.',
+        'Warm up with 5 to 10 easy squats and rest 1 minute.',
+        'Keep your chest up, heels flat, and knees lined up with toes.',
+        'Lower slowly under control, then push firmly back up.',
+        'Use a safe set of 3 to 10 clean reps to estimate your 1RM.',
+        'Enter the weight lifted and clean reps performed.',
       ],
       safetyPrecautions: [
-        'Use two spotters or adjustable safety bars for barbell back squats (NSCA 3rd Ed., p. 254).',
-        'Never round the lumbar spine or lift heels under load.',
-        'Avoid maximal 1RM testing without mature technique and supervision (NSCA p. 396; LTAD p. 52).',
-        'Stop immediately if knee, hip, or lower-back pain occurs.',
+        'Always set safety bars or use helpers for heavy barbell squats.',
+        'Keep your lower back flat and heels planted.',
+        'Stop right away if knee, hip, or lower-back pain occurs.',
       ],
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), pp. 254, 350–351, 396',
@@ -216,29 +237,30 @@ class FitnessKnowledgeData {
       id: 'calf_raise',
       muscleGroup: 'Calf',
       name: 'Calf Raise',
-      summary:
-          'Ankle plantar-flexion strength test supporting take-off stiffness and jump push-off.',
+      summary: 'Checks your lower-leg and ankle pushing strength.',
       equipment: [
-        'Flat non-slip floor or sturdy low step',
-        'Optional dumbbells/barbell/machine resistance',
+        'Flat non-slip floor or low sturdy step',
+        'Optional dumbbells or machine weight',
       ],
+      cameraDistance: 'About 2–2.5 m away',
+      cameraAngle: 'Side view at knee height',
       cameraPlacement:
-          'Side view capturing hips, knees, ankles, and feet against a contrasting background.',
+          'Place the phone to the side so your knees, ankles, and feet are clearly visible.',
       startingPosition:
-          'Standing tall with knees nearly straight (~165–180°), balanced across both forefeet.',
+          'Stand tall with knees straight and weight balanced on both feet.',
       endingPosition:
-          'Controlled rise to peak plantar flexion, brief pause, and smooth lower to neutral.',
+          'Rise smoothly onto the balls of your feet, pause briefly, then lower with control.',
       steps: [
-        'Warm up ankles with light bounces and unloaded raises.',
-        'Keep knees straight and torso upright throughout the rep.',
-        'Press upward smoothly through the balls of the feet.',
-        'Lower under control without bouncing at the bottom.',
-        'Enter resistance (kg) and clean reps for Epley 1RM estimation.',
+        'Do 5 to 10 easy bodyweight raises to warm up your ankles.',
+        'Keep your knees straight and body upright.',
+        'Lift your heels as high as feels comfortable.',
+        'Lower slowly without bouncing at the bottom.',
+        'Enter the weight used and clean reps performed.',
       ],
       safetyPrecautions: [
-        'Use submaximal sets (8–12 reps); avoid true 1RM ankle-loading tests.',
-        'Use a stable non-slip surface to protect the Achilles tendon.',
-        'Stop if Achilles, calf, or plantar foot pain occurs.',
+        'Choose a safe weight for 8 to 12 smooth reps.',
+        'Use a stable, non-slip surface.',
+        'Stop if you feel calf, heel, or Achilles pain.',
       ],
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), p. 396',
@@ -249,29 +271,30 @@ class FitnessKnowledgeData {
       id: 'deadlift',
       muscleGroup: 'Back',
       name: 'Deadlift',
-      summary:
-          'Posterior-chain hip-hinge strength test supporting explosive drive in throws and jumps.',
+      summary: 'Checks your back, hip, and leg lifting strength.',
       equipment: [
-        'Barbell, bumper/weight plates, and safety collars',
-        'Flat lifting platform or solid non-slip floor',
+        'Barbell with bumper plates and clips',
+        'Flat, solid lifting floor',
       ],
+      cameraDistance: 'About 2.5–3 m away',
+      cameraAngle: 'Side view at hip height',
       cameraPlacement:
-          'Side view (90° to barbell plane) capturing shoulders, hips, knees, ankles, and spine line.',
+          'Place the phone to the side so your back line, hips, knees, and feet are visible.',
       startingPosition:
-          'Bar over midfoot, feet hip-width apart, hips hinged back, flat neutral spine.',
+          'Stand with feet hip-width apart, bar close to shins, hips back, and back flat.',
       endingPosition:
-          'Hips and knees extend together to tall standing lockout without leaning backward.',
+          'Stand all the way up tall by straightening hips and knees together. Do not lean backward.',
       steps: [
-        'Warm up with hip-hinge drills and 5–10 light repetitions.',
-        'Keep the bar close to the shins, flatten the back, and engage lats.',
-        'Drive smoothly through the floor while keeping the bar close to the body.',
-        'Lock out upright, then hinge hips back to lower under control.',
-        'Use a supervised submaximal set (3–8 reps) for Epley 1RM estimation.',
+        'Warm up with light hip-hinges and 5 easy reps.',
+        'Keep the bar close to your legs and your back flat.',
+        'Push smoothly through the floor to stand tall.',
+        'Push your hips back and lower the bar under control.',
+        'Enter the weight lifted and clean reps (3 to 8 reps works best).',
       ],
       safetyPrecautions: [
-        'Never lift with a rounded lumbar spine or jerk the bar off the floor.',
-        'Avoid hyperextending the lower back at lockout.',
-        'Keep bystanders clear of the lifting platform.',
+        'Never lift with a rounded lower back.',
+        'Do not jerk the bar off the floor.',
+        'Keep others clear of your lifting area.',
       ],
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), pp. 342–343, 396',
@@ -289,38 +312,54 @@ class FitnessKnowledgeData {
       unit: 'cm',
       icon: Icons.arrow_upward_rounded,
       requiresCalibration: true,
-      summary:
-          'Measures lower-body explosive power as the vertical distance between standing reach and peak jump reach.',
+      summary: 'Measures how high you can jump straight up from standing.',
+      whyItMatters:
+          'Shows leg power and explosiveness needed for jumping, sprinting, and quick starts.',
       equipment: [
-        'Smooth wall or commercial jump device (e.g., Vertec)',
-        'Flat non-slip floor with good traction',
-        'Measuring tape or visible vertical calibration reference',
-        'Optional chalk of contrasting color',
+        'Your phone on a stand or leaned against a steady object',
+        'A flat, non-slip floor with plenty of ceiling height',
+        'Good lighting so your whole body is easy to see',
       ],
+      preparation: [
+        'Warm up for 3 to 5 minutes with light jogs, squats, and hops.',
+        'Wear your regular training shoes.',
+        'Clear the area around you so you can land safely.',
+      ],
+      equipmentSetup: [
+        'Place your phone upright on a steady surface at waist height.',
+        'Leave about 2.5 to 3.5 m of clear floor between you and the phone.',
+        'Check that the floor and space above your head fit inside the screen.',
+      ],
+      cameraDistance: 'About 2.5–3.5 m away',
+      cameraAngle: 'Upright, waist height, facing your full body',
       cameraPlacement:
-          'Place the camera 2.5–3.5 m away, perpendicular (90°) to the jump plane at waist-to-chest height so feet and peak outstretched hand stay visible.',
+          'Stand your phone upright about 2.5 to 3.5 m away so your whole body from head to both feet stays inside the screen.',
       startingPosition:
-          'Side-on stance (~15 cm from wall if using wall-and-chalk), both feet flat, dominant arm extended fully overhead.',
+          'Stand tall with both feet flat, legs straight, and look forward.',
       endingPosition:
-          'Countermovement jump (no stutter step) to maximum overhead reach, landing softly on both feet.',
+          'Jump straight up as high as you can, land softly on both feet, and stand still.',
+      liveStartPrompt:
+          'Stand still for one second, then jump straight up and land softly.',
       steps: [
-        'Complete a 5-minute dynamic lower-body warm-up.',
-        'Record standing reach with both feet flat and arm extended overhead.',
-        'Ensure a known vertical calibration reference (cm) is in the same plane.',
-        'Perform a smooth countermovement jump without a stutter step.',
-        'Best of 3 trials is typically recorded to the nearest 1.0 cm (NSCA p. 256).',
+        'Set your phone upright about 3 m away and step into view.',
+        'Stand tall and still with both feet visible.',
+        'Listen for the 3, 2, 1, Go countdown.',
+        'Jump straight up as high as you can and land softly on both feet.',
+        'Stand still for a second, then tap Finish to see your height.',
       ],
       safetyPrecautions: [
-        'Use a dry, flat, non-slip landing surface and adequate ceiling clearance.',
-        'Land softly with bent knees and hips.',
-        'Do not test when fatigued or with acute ankle, knee, or back pain.',
+        'Make sure the floor is dry and non-slip.',
+        'Check there is enough ceiling space overhead.',
+        'Bend your knees softly when you land to protect your joints.',
+        'Do not jump if you feel knee, ankle, or back pain.',
       ],
+      resultExplanation:
+          'This shows your estimated jump height based on how long both feet were in the air. Higher numbers mean more leg power.',
       biomechanics:
-          'Ballistic countermovement jump phases: preparation (eccentric lowering storing elastic energy), action (synchronized hip, knee, and ankle extension), and recovery/landing (Bartlett, 2nd Ed., p. 46). Keep the camera perpendicular to avoid parallax error (p. 124–129).',
-      scoringMethod:
-          'Jump Height (cm) = Peak Reach − Standing Reach (calibrated via reference height or direct wall tape reading).',
+          'Countermovement jump height estimated from flight time: height_cm = (9.81 × t² / 8) × 100. Requires comparable takeoff/landing knee posture and continuous visibility of both ankles and feet.',
+      scoringMethod: 'Jump height in centimetres (cm) estimated from flight time.',
       calibrationNote:
-          'Accurate centimetre output requires a calibrated physical reference (tape/wall mark) in the same plane as the athlete.',
+          'Keep both feet inside the frame from takeoff through landing for an accurate reading.',
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), p. 256 (Fig. 12.1)',
         'Introduction to Sports Biomechanics (2nd Ed.), pp. 46, 124–129',
@@ -334,80 +373,113 @@ class FitnessKnowledgeData {
       unit: 'kg',
       icon: Icons.fitness_center_rounded,
       requiresCalibration: false,
-      summary:
-          'Assesses maximal strength across six exercises using supervised submaximal sets and the Epley formula.',
+      summary: 'Estimates the heaviest weight you could lift once with good form.',
+      whyItMatters:
+          'Helps you pick safe, effective weights for strength training without risking a risky max attempt.',
       equipment: [
-        'Exercise-specific equipment (barbell, dumbbells, cable, rack)',
-        'Safety collars and adjustable safety bars',
-        'Trained spotter(s) for barbell compound lifts',
+        'Weights and equipment for your chosen exercise',
+        'A flat, non-slip floor or bench',
+        'A helper (spotter) for heavy barbell lifts',
       ],
+      preparation: [
+        'Pick one of the 6 exercises below.',
+        'Warm up well with light weights before your work set.',
+        'Choose a safe weight you can lift cleanly for 3 to 10 reps.',
+      ],
+      equipmentSetup: [
+        'Secure weight plates with collars or clips.',
+        'Set safety bars at the right height for squats or bench press.',
+        'Place your phone to the side so your working joints are clear.',
+      ],
+      cameraDistance: 'About 2–3 m away',
+      cameraAngle: 'Side view showing the working joints',
       cameraPlacement:
-          'Perpendicular (90°) side view keeping working joints (shoulders, elbows/hips, knees, ankles) visible for posture verification.',
+          'Place your phone to the side so the camera can check your form during your set.',
       startingPosition:
-          'Balanced, neutral-spine setup posture specific to the selected exercise.',
+          'Stand or lie in a balanced, comfortable starting posture with a straight back.',
       endingPosition:
-          'Controlled completion of clean repetitions and full return to starting posture.',
+          'Finish each rep smoothly with full control before entering your weight and reps.',
+      liveStartPrompt:
+          'Perform your clean reps with steady control, then enter your weight and reps.',
       steps: [
-        'Select one of the 6 strength exercises below.',
-        'Complete light warm-up sets with 1–2 min rest before testing.',
-        'Verify starting posture using the live camera check.',
-        'Perform a clean supervised submaximal set (recommended 1–10 reps).',
-        'Enter weight lifted (kg) and clean reps to calculate Epley estimated 1RM.',
+        'Choose your exercise and warm up lightly.',
+        'Place your phone to the side so your form is visible.',
+        'Complete one safe set of 3 to 10 clean repetitions.',
+        'Enter the exact weight lifted (kg) and clean reps completed.',
+        'Tap Calculate to see your estimated 1RM.',
       ],
       safetyPrecautions: [
-        'Use spotters: 1 for Bench Press, 2 (or safety bars) for Back Squat (NSCA p. 254).',
-        'Prefer submaximal estimation (up to 10RM) over true 1RM for novices or youth (NSCA p. 396; LTAD p. 52).',
-        'Stop immediately if technique breaks down or joint pain occurs.',
+        'Always use a spotter for heavy barbell lifts.',
+        'Only count reps done with good, controlled form.',
+        'Stop immediately if you feel sharp joint or muscle pain.',
+        'Remember: the camera checks posture—it cannot measure weight.',
       ],
+      resultExplanation:
+          'This estimates the most weight you could safely lift once based on the weight and reps you entered.',
       biomechanics:
-          'Vector dot-product joint angles across BlazePose landmarks verify alignment and controlled range of motion during lowering and lifting phases.',
-      scoringMethod:
-          'Epley Formula: Estimated 1RM = Weight × (1 + Reps ÷ 30) for Reps > 1 (or Weight when Reps = 1).',
+          'Estimated using the Epley formula: 1RM = Weight × (1 + Reps / 30). Most accurate for 1–10 clean repetitions.',
+      scoringMethod: 'Estimated maximum lift in kilograms (kg).',
       calibrationNote:
-          'No visual pixel-to-cm calibration needed; enter exact resistance (kg) and clean repetitions.',
+          'Enter the actual weight lifted (kg) and clean repetitions performed.',
       references: [
-        'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), pp. 254, 342–351, 396',
-        'Long Term Athlete Development, p. 52',
+        'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), pp. 254, 396',
       ],
     ),
     FitnessTestSpec(
       id: 'sit_and_reach',
       category: 'Flexibility',
       name: 'Sit and Reach Test',
-      shortName: 'Sit & Reach',
+      shortName: 'Sit and Reach',
       unit: 'cm',
       icon: Icons.accessibility_new_rounded,
       requiresCalibration: true,
-      summary:
-          'Evaluates lower-back and hamstring flexibility through a slow, controlled forward reach.',
+      summary: 'Checks how flexible your lower back and back of your thighs are.',
+      whyItMatters:
+          'Good flexibility helps you move smoothly, run faster, and lower the risk of tight-muscle strains.',
       equipment: [
-        'Measuring stick/tape taped to floor with cross-tape at 38 cm (15 in), OR standard box',
-        'Flat floor mat',
+        'A floor measuring tape or Sit-and-Reach box',
+        'A soft mat or flat floor',
+        'A piece of tape marking the 38 cm heel line (if using floor tape)',
       ],
+      preparation: [
+        'Warm up gently for 3 to 5 minutes with light leg swings or walking.',
+        'Take off your shoes.',
+        'Do not bounce while stretching.',
+      ],
+      equipmentSetup: [
+        'Tape the measuring stick flat on the floor with a cross-line at 38 cm.',
+        'Place your phone on the floor to your side.',
+        'Make sure your legs, back, and hands fit clearly in the screen.',
+      ],
+      cameraDistance: 'About 2 m away',
+      cameraAngle: 'Side view at floor height',
       cameraPlacement:
-          'Side view (90° perpendicular) at seated hip height showing head, shoulders, arms, hips, knees, and feet/scale.',
+          'Place your phone low and to the side so your straight legs, back, and reaching hands stay visible.',
       startingPosition:
-          'Seated shoeless, legs straight (knees extended), feet ~30 cm apart, heels touching the 38 cm mark.',
+          'Sit tall on the floor with legs straight, knees flat, and heels on the 38 cm line.',
       endingPosition:
-          'Slowly exhale and reach forward smoothly with adjacent hands, holding momentarily.',
+          'Breathe out slowly and reach both hands forward side-by-side without bending your knees.',
+      liveStartPrompt:
+          'Sit tall, keep both knees straight, breathe out, and reach slowly forward.',
       steps: [
-        'Perform 3–5 minutes of nonballistic hamstring and lower-back warm-up.',
-        'Keep the same test method (stick/tape vs. box) across retests (NSCA p. 267).',
-        'Sit shoeless with straight knees and heels at the 38 cm (15 in) line.',
-        'Keep hands side-by-side and reach slowly forward while exhaling.',
-        'Best of 3 trials is recorded to the nearest 1 cm.',
+        'Sit barefoot with legs straight and heels at the 38 cm line.',
+        'Keep your knees flat on the floor.',
+        'Put one hand beside the other and breathe out.',
+        'Reach forward smoothly and hold for a moment.',
+        'Read your distance on the scale and enter it to save.',
       ],
       safetyPrecautions: [
-        'Never bounce or use ballistic jerking motions.',
-        'Stop immediately if sharp lower-back or hamstring pain occurs.',
-        'Keep knees extended without forcing painful hyperextension.',
+        'Never bounce or jerk forward.',
+        'Keep knees straight, but do not force painful pressure.',
+        'Stop immediately if your lower back or hamstring feels sharp pain.',
       ],
+      resultExplanation:
+          'Shows how far you reached along the tape. On the standard scale, 38 cm lines up with your heels.',
       biomechanics:
-          'Combines hip flexion (hamstring extensibility) with lumbar-thoracic flexion. BlazePose verifies knee extension angle (~160–180°) during the reach.',
-      scoringMethod:
-          'Reach (cm) relative to the 38 cm heel-line reference. Scores below 38 cm indicate fingertips did not reach the soles of the feet (NSCA p. 267).',
+          'Evaluates combined hamstring extensibility and lumbar-thoracic flexion relative to the NSCA 38 cm (15 in) heel-line reference.',
+      scoringMethod: 'Reach reading in centimetres (cm), where 38 cm equals the heel line.',
       calibrationNote:
-          'Enter your verified stick/box reading (cm) or calibrate camera scale along the measuring stick.',
+          'Enter the reading from your measuring tape or Sit-and-Reach box.',
       references: [
         'NSCA Essentials of Strength Training & Conditioning (3rd Ed.), p. 267 (Fig. 12.10)',
       ],
@@ -420,39 +492,55 @@ class FitnessKnowledgeData {
       unit: 'ms',
       icon: Icons.bolt_rounded,
       requiresCalibration: true,
-      summary:
-          'Measures simple visual reaction time from ruler release to catching movement.',
+      summary: 'Checks how quickly your hand reacts when you see a ruler drop.',
+      whyItMatters:
+          'Fast reactions help you start quickly, catch faster, and respond to unexpected moves in sport.',
       equipment: [
-        '30 cm (or 50 cm) rigid ruler with clear markings',
-        'Assistant to drop the ruler unpredictably',
-        'Chair/table for forearm support',
+        'A 30 cm or 50 cm plastic or wooden ruler',
+        'A partner to drop the ruler unpredictably',
+        'A chair or table to rest your forearm on',
       ],
+      preparation: [
+        'Find a bright spot with a plain wall behind your hand.',
+        'Rest your forearm comfortably so only your hand moves.',
+        'Ask your partner not to give a countdown before dropping.',
+      ],
+      equipmentSetup: [
+        'Your partner holds the top of the ruler with 0 cm facing down.',
+        'Open your thumb and index finger right beside the 0 cm mark.',
+        'Place your phone close to the side so both your hand and ruler are visible.',
+      ],
+      cameraDistance: 'About 0.8–1.2 m away',
+      cameraAngle: 'Close side view facing your hand',
       cameraPlacement:
-          'Close side view against a plain background keeping both the full ruler and catching hand visible under even lighting.',
+          'Place your phone close to the side so your catching hand and the full falling ruler stay inside the frame.',
       startingPosition:
-          'Forearm supported with thumb and index finger 1–2 cm beside the 0 cm mark.',
+          'Forearm rested steady, fingers open beside the 0 cm end without touching the ruler.',
       endingPosition:
-          'Fingers pinch and stop the falling ruler as quickly as possible.',
+          'Pinch the ruler as fast as you can the moment it starts to drop.',
+      liveStartPrompt:
+          'Keep your hand steady beside zero. Catch the ruler as soon as it drops.',
       steps: [
-        'Align camera perpendicular to the drop path with uniform lighting.',
-        'Place fingers open beside the 0 cm end without touching the ruler.',
-        'Drop unpredictably with no countdown.',
-        'Capture release/catch via OpenCV frame timing OR enter exact catch distance (cm).',
-        'Perform 3–5 trials to assess consistency.',
+        'Place your thumb and finger just beside the 0 cm mark.',
+        'Keep your eyes focused on the bottom of the ruler.',
+        'Your partner drops the ruler without warning.',
+        'Catch it as fast as possible with your fingers.',
+        'Tap Analyze to time the clip, or enter the cm mark where you caught it.',
       ],
       safetyPrecautions: [
         'Use a lightweight ruler without sharp edges.',
-        'Keep the floor area clear below the ruler.',
+        'Keep the area under the ruler clear.',
       ],
+      resultExplanation:
+          'Shows your estimated reaction time in milliseconds (ms). Lower numbers mean faster reactions.',
       biomechanics:
-          'Free-fall kinematics: d = ½ · g · t² → reaction time t = √(2d / g) where g = 9.80665 m/s². Standard 30 fps phones have ~±17 ms frame quantization.',
-      scoringMethod:
-          'Reaction time (ms) = √(2 × drop_distance_m ÷ 9.80665) × 1000, or (catch_frame − release_frame) ÷ fps × 1000.',
+          'Calculated via free-fall kinematics t = √(2d / g) or frame-to-frame OpenCV motion timing between release and catch.',
+      scoringMethod: 'Reaction time in milliseconds (ms). Lower is faster.',
       calibrationNote:
-          'Provide the exact ruler catch mark (cm) or frame timing + FPS for accurate millisecond output.',
+          'Use a plain background for automatic video timing, or enter the exact cm mark where your fingers caught the ruler.',
       references: [
-        'Physics free-fall kinematics (standard Ruler Drop protocol)',
-        'Introduction to Sports Biomechanics (2nd Ed.), p. 129 (frame rate / aliasing)',
+        'Standard Ruler Drop reaction-time protocol (free-fall kinematics)',
+        'Introduction to Sports Biomechanics (2nd Ed.), p. 129',
       ],
     ),
     FitnessTestSpec(
@@ -463,39 +551,55 @@ class FitnessKnowledgeData {
       unit: '% LL',
       icon: Icons.balance_rounded,
       requiresCalibration: true,
-      summary:
-          'Evaluates dynamic single-leg balance across Anterior, Posteromedial, and Posterolateral directions.',
+      summary: 'Checks your balance and control while standing on one leg.',
+      whyItMatters:
+          'Strong single-leg balance helps protect your knees and ankles and improves agility.',
       equipment: [
-        'Three floor tape strips arranged in a Y (ANT, PM 135°, PL 135°)',
-        'Measuring tape for reach lines and stance limb length',
-        'Flat non-slip surface',
+        '3 strips of floor tape laid out in a Y shape',
+        'A measuring tape to measure reach distance and leg length',
+        'A flat, non-slip floor',
       ],
+      preparation: [
+        'Measure your leg length from the front of your hip bone to your inner ankle bone (cm).',
+        'Take 1 or 2 gentle practice reaches in each direction.',
+        'Keep your hands on your hips the whole time.',
+      ],
+      equipmentSetup: [
+        'Stick 1 tape straight forward and 2 tapes diagonally behind you (forming a Y).',
+        'Stand your phone slightly ahead and to the side.',
+        'Check that your hips, legs, and feet fit in the camera view.',
+      ],
+      cameraDistance: 'About 2–3 m away',
+      cameraAngle: 'Front-diagonal view showing legs and floor',
       cameraPlacement:
-          'Elevated front-diagonal view capturing the floor Y-grid, stance foot, hips, torso, and reaching foot.',
+          'Place your phone ahead and slightly to the side so both hips, knees, and ankles stay visible.',
       startingPosition:
-          'Single-leg stance at Y center, hands on hips, knee slightly bent for stability.',
+          'Stand steady on one foot at the center of the Y with hands on your hips.',
       endingPosition:
-          'Controlled reach tap along ANT, PM, and PL lines returning smoothly to center.',
+          'Lightly tap forward, back-left, and back-right without losing balance, then return to center.',
+      liveStartPrompt:
+          'Balance steady on one leg, keep your hips level, and reach in all three directions.',
       steps: [
-        'Measure stance limb length (ASIS to medial malleolus) in cm.',
-        'Perform brief practice reaches in all 3 directions.',
-        'Keep hands on hips and stance heel flat during each reach.',
-        'Record valid reach distances (cm) for Anterior, Posteromedial, and Posterolateral.',
-        'Repeat on the opposite leg to monitor symmetry.',
+        'Balance on one foot at the center with hands on your hips.',
+        'Keep your standing heel flat on the floor.',
+        'Reach forward smoothly, tap lightly, and return.',
+        'Repeat to the back-inside and back-outside lines.',
+        'Enter your three reach distances (cm) and leg length (cm).',
       ],
       safetyPrecautions: [
         'Test on a flat, clear, non-slip surface.',
-        'Stop if dizziness, ankle instability, or joint pain occurs.',
-        'Do not lean body weight onto the reaching foot.',
+        'Do not put your weight on your reaching foot.',
+        'Stop if you feel dizzy or feel ankle, knee, or hip pain.',
       ],
+      resultExplanation:
+          'Shows your combined reach compared to your leg length (% LL). Higher scores show stronger balance and control.',
       biomechanics:
-          'Integrates ankle, knee, hip, and trunk stability to keep the center of mass over a single-leg base of support while reaching.',
-      scoringMethod:
-          'Composite Score (% LL) = ((ANT + PM + PL) ÷ (3 × Limb Length)) × 100.',
+          'Composite Score (% LL) = ((Anterior + Posteromedial + Posterolateral) ÷ (3 × Limb Length)) × 100. Live BlazePose monitors pelvic tilt and knee alignment.',
+      scoringMethod: 'Composite balance score as a percentage of leg length (% LL).',
       calibrationNote:
-          'Requires measured reach distances (cm) from the floor tape plus athlete limb length (cm).',
+          'Enter your three measured reach distances (cm) and leg length (cm).',
       references: [
-        'Standard Y-Balance / Star Excursion protocol (supplemented alongside balance references in Corrective Exercise & Solberg)',
+        'Standard Y-Balance / Star Excursion protocol',
         'Introduction to Sports Biomechanics (2nd Ed.), pp. 124–129',
       ],
     ),
@@ -507,39 +611,54 @@ class FitnessKnowledgeData {
       unit: 'catches',
       icon: Icons.sports_baseball_outlined,
       requiresCalibration: false,
-      summary:
-          'Evaluates hand-eye coordination and bilateral timing by counting alternating catches against a wall in 30 seconds.',
+      summary: 'Checks your hand-eye coordination using a ball and a wall.',
+      whyItMatters:
+          'Builds quick eyes, smooth hands, and better timing for catching and ball sports.',
       equipment: [
-        'Tennis ball (or high-contrast soft ball)',
-        'Smooth unobstructed wall',
-        'Floor line taped 2 m from the wall',
-        '30-second timer',
+        'A tennis ball or soft ball that stands out against the wall',
+        'A flat, clear wall',
+        'A floor line taped 2 m from the wall',
       ],
+      preparation: [
+        'Clear breakable items away from the wall.',
+        'Measure and mark a standing line 2 m from the wall.',
+        'Take a few practice throws and catches first.',
+      ],
+      equipmentSetup: [
+        'Place your phone to the side so both your hands and the wall area are visible.',
+        'Stand just behind the 2 m line facing the wall.',
+      ],
+      cameraDistance: 'About 2–2.5 m away',
+      cameraAngle: 'Side view showing hands and wall space',
       cameraPlacement:
-          'Diagonal side view showing the wall bounce zone, ball path, athlete torso, and both hands against a plain background.',
+          'Place your phone off to the side so both of your hands stay visible inside the screen.',
       startingPosition:
-          'Standing behind the 2 m line facing the wall, holding the ball in one hand with both hands ready.',
+          'Stand behind the 2 m line facing the wall with the ball in one hand.',
       endingPosition:
-          'Continuous alternating underarm throws and opposite-hand catches until the 30 s timer finishes.',
+          'Throw underarm with one hand and catch with the other hand for 30 seconds.',
+      liveStartPrompt:
+          'Start throwing underarm and catching with opposite hands for 30 seconds.',
       steps: [
-        'Mark a throwing line 2 m from a flat, plain wall.',
-        'Verify athlete, both hands, and ball are visible in camera frame.',
+        'Stand behind the 2 m line facing the wall.',
+        'Wait for the 3, 2, 1, Go countdown.',
         'Throw underarm with one hand and catch with the opposite hand.',
-        'Immediately throw back with the catching hand and alternate.',
-        'Count only clean alternating catches completed in 30 seconds.',
+        'Throw right back with the catching hand and keep alternating.',
+        'Count only clean catches until the 30-second timer ends.',
       ],
       safetyPrecautions: [
-        'Use a tennis ball or soft ball away from fragile items and bystanders.',
-        'Keep stable, non-slip footing behind the 2 m line.',
-        'Stop if shoulder or wrist discomfort occurs.',
+        'Use a soft ball or tennis ball away from windows and fragile items.',
+        'Stay behind the 2 m line on a non-slip floor.',
+        'Stop if your shoulder or wrist feels sore.',
       ],
+      resultExplanation:
+          'Shows how many clean alternating catches you made in 30 seconds. Higher numbers mean stronger hand-eye timing.',
       biomechanics:
-          'Assesses visuomotor reaction, spatial trajectory estimation, and alternating bilateral upper-limb coordination using OpenCV ball motion tracking.',
-      scoringMethod: 'Total clean alternating catches within 30 seconds.',
+          'Assesses visuomotor timing and alternating bilateral upper-limb coordination over a 30-second standardized window.',
+      scoringMethod: 'Total clean alternating catches in 30 seconds.',
       calibrationNote:
-          'No spatial cm scale required. Good lighting and wall-to-ball contrast improve OpenCV tracking.',
+          'Keep both hands visible and count only clean opposite-hand catches.',
       references: [
-        'Standard Alternate-Hand Wall Toss protocol (supplemented alongside coordination references in Therapeutic Exercise & Solberg)',
+        'Standard Alternate-Hand Wall Toss protocol',
       ],
     ),
   ];

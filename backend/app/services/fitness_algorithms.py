@@ -116,31 +116,60 @@ def analyze_vertical_jump_sequence(
         frame: dict[str, Any], name: str
     ) -> Optional[tuple[float, float]]:
         landmark = frame.get("landmarks", {}).get(name)
-        if not landmark or float(landmark.get("visibility", 0.0)) < 0.65:
+        if not landmark or float(landmark.get("visibility", 0.0)) < 0.50:
             return None
-        return (float(landmark["x"]), float(landmark["y"]))
+        x = float(landmark.get("x", -1.0))
+        y = float(landmark.get("y", -1.0))
+        if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+            return None
+        return (x, y)
 
     def timestamp(frame: dict[str, Any]) -> Optional[float]:
         value = frame.get("timestamp_ms")
         return float(value) if isinstance(value, (int, float)) else None
 
     valid: list[tuple[int, float, float, float, float, float]] = []
+    missing_foot_frames = 0
+    consecutive_invalid = 0
+    max_consecutive_invalid = 0
+    blurry_frames = 0
     for index, frame in enumerate(observations):
         left_ankle = point(frame, "left_ankle")
         right_ankle = point(frame, "right_ankle")
         left_foot = point(frame, "left_foot_index")
         right_foot = point(frame, "right_foot_index")
         time_ms = timestamp(frame)
-        if (
-            left_ankle is None
-            or right_ankle is None
-            or left_foot is None
-            or right_foot is None
-            or time_ms is None
-        ):
+        feet_ok = (
+            left_ankle is not None
+            and right_ankle is not None
+            and left_foot is not None
+            and right_foot is not None
+            and time_ms is not None
+        )
+        if not feet_ok:
+            missing_foot_frames += 1
+            consecutive_invalid += 1
+            max_consecutive_invalid = max(max_consecutive_invalid, consecutive_invalid)
             continue
         if frame.get("frame_quality", {}).get("ok") is False:
+            blurry_frames += 1
+            # Tolerate up to 2 brief motion-blurred frames during a fast jump;
+            # reject only when focus/lighting is persistently poor.
+            consecutive_invalid += 1
+            max_consecutive_invalid = max(max_consecutive_invalid, consecutive_invalid)
+            if consecutive_invalid <= 2 and blurry_frames <= max(2, round(len(observations) * 0.2)):
+                valid.append(
+                    (
+                        index,
+                        time_ms,
+                        left_ankle[1],
+                        right_ankle[1],
+                        left_foot[1],
+                        right_foot[1],
+                    )
+                )
             continue
+        consecutive_invalid = 0
         valid.append(
             (
                 index,
@@ -152,17 +181,23 @@ def analyze_vertical_jump_sequence(
             )
         )
 
+    valid_ratio = len(valid) / max(1, len(observations))
     if len(valid) < 12:
         return {
             "detected": False,
             "attempt_status": "invalid",
-            "reason": "Both ankles and feet must remain visible and in focus throughout the attempt.",
+            "reason": "Both ankles and feet must remain clearly visible throughout the jump. Step back and try again.",
         }
-    if len(valid) != len(observations):
+    if valid_ratio < 0.80 or max_consecutive_invalid > 3:
         return {
             "detected": False,
             "attempt_status": "invalid",
-            "reason": "Both ankles and feet must remain visible and in focus in every analyzed frame.",
+            "reason": (
+                "Both ankles and feet moved out of view or lost focus during the jump. "
+                "Step back slightly, ensure bright lighting, and keep both feet inside the frame."
+            ),
+            "valid_frame_ratio": round(valid_ratio, 3),
+            "missing_foot_frames": missing_foot_frames,
         }
 
     times = [entry[1] for entry in valid]
@@ -172,11 +207,11 @@ def analyze_vertical_jump_sequence(
             "attempt_status": "invalid",
             "reason": "Video frame timestamps are missing or out of order.",
         }
-    if any(later - earlier > 250 for earlier, later in zip(times, times[1:])):
+    if any(later - earlier > 350 for earlier, later in zip(times, times[1:])):
         return {
             "detected": False,
             "attempt_status": "invalid",
-            "reason": "Video has a gap longer than 250 ms; repeat with a steady camera and adequate frame rate.",
+            "reason": "Too many frames were lost during the jump (gap over 350 ms). Repeat with a steady camera.",
         }
 
     baseline_count = min(max(6, round(len(valid) * 0.2)), 15)
